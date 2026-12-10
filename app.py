@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import os
-import importlib
+import importlib #para importar movimentos
 import math
 import almath as m
 from flask import Flask, jsonify, render_template, request, Response
@@ -362,7 +362,7 @@ def stream_nao_frames():
                 
             except Exception as e:
                 print("Erro ao postar frame: {}".format(e))
-            #pausa para enciar aproximadamente 14 frames por segundo
+            #pausa para enviar aproximadamente 14 frames por segundo
             time.sleep(0.07)
                 
     finally:

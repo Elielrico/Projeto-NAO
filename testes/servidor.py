@@ -4,11 +4,12 @@ from naoqi import ALProxy
 import threading
 import requests
 import time
+import importlib #para importar movimentos
 
 app = Flask(__name__)
 
-IP = "169.254.65.171"
-PORT = 9559
+IP = "127.0.0.1"
+PORT = 62027
 
 #Inicializando serviçõs do NAO
 memory = ALProxy("ALMemory", IP, PORT)
@@ -73,8 +74,68 @@ def iniciar_servico():
     except KeyboardInterrupt:
         asr.unsubscribe("MeuReconhecedor")
 
+# Dicionário global que armazenará as funções de movimento
+ACOES = {}
+PASTA_MOVIMENTOS = "../movimentos"
+
+#função que carrega os movimentos salvos na pasta "movimentos"
+def carregar_movimentos():
+    #Escaneia a pasta 'movimentos' e importa todas as funções automaticamente
+    print("\n--- Carregando Movimentos ---")
+    
+    # Garante que a pasta existe
+    if not os.path.exists(PASTA_MOVIMENTOS):
+        os.makedirs(PASTA_MOVIMENTOS)
+        return
+
+    for arquivo in os.listdir(PASTA_MOVIMENTOS):
+        if arquivo.endswith(".py") and arquivo != "__init__.py":
+            nome_modulo = arquivo[:-3]  # Remove o '.py'
+            
+            try:
+                modulo = importlib.import_module(PASTA_MOVIMENTOS + "." + nome_modulo)
+                
+                for nome_funcao in dir(modulo):
+                    funcao = getattr(modulo, nome_funcao)
+                    
+                    # Verifica se é uma função e se o nome bate (independente de maiúsculas)
+                    if callable(funcao) and nome_funcao.lower() == nome_modulo.lower():
+                        # SALVAMOS SEMPRE EM MINÚSCULO PARA NÃO TER ERRO NA URL
+                        chave_da_url = nome_modulo.lower() 
+                        ACOES[chave_da_url] = funcao
+                        print("Sucesso: Comando pronto em -> /executar/{}".format(chave_da_url))
+            except Exception as e:
+                print("Erro ao carregar modulo {}: {}".format(nome_modulo, e))
+    print("-----------------------------\n")
+
+#Função que exeuta a ação do robô
+def api_reacao(nome_reacao):
+    global motion
+    if nome_reacao not in ACOES:
+        return jsonify({"status": "erro", "mensagem": "Reacao nao encontrada"}), 404
+
+    try:
+        # 1. Busca os dados do arquivo .py (names, times, keys, label)
+        names, times, keys, label = ACOES[nome_reacao]()
+        
+        if motion:
+            # 2. Ativa os motores (Stiffness)
+            motion.stiffnessInterpolation("Body", 1.0, 1.0)
+
+            # 3. Executa a interpolação
+            # Ordem do NAOqi: nomes, chaves (ângulos), tempos
+            motion.angleInterpolation(names, keys, times, True)
+
+            return jsonify({"status": "sucesso", "acao": label})
+
+    except Exception as e:
+        print("Erro no Robo: " + str(e))
+        return jsonify({"status": "erro", "mensagem": str(e)}), 500
+
+#rota de destino da chamada da llm
 @app.route('/falar', methods=['POST'])
 def falar():
+    global tts
     try:
         data = request.get_json()
 
@@ -85,6 +146,9 @@ def falar():
             }), 400
 
         resposta_nao = data.get("resposta", "")
+
+        resposta_nao = data["speech"]
+        acao = data["nao_action"]
 
         print("\nEle entrou pra falar")
         print("Resposta:", resposta_nao)
@@ -104,6 +168,7 @@ def falar():
                 resposta_nao = resposta_nao.encode('utf-8')
 
             tts.say(resposta_nao)
+            api_reacao(acao)
 
         return jsonify({
             "status": "ok",

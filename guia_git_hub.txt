@@ -1,0 +1,4 @@
+git status - verifica as mudanças
+git add .
+git commit -m "Atualiza o projeto"
+git push - envia pro github
