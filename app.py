@@ -319,7 +319,7 @@ def start_camera():
     status_cam = float(data.get('status_camera', 0))
 
     if status_cam:
-        # 2. Criamos o ajudante (Thread) para rodar o loop sem travar o Flask
+        #Thread para rodar o loop sem travar o Flask
         threading.Thread(target=stream_nao_frames).start()
         return jsonify(status="Camera ligada")
     

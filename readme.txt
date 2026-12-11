@@ -8,8 +8,12 @@ Readme
 
 Fluxo de funcionamento:
 
-
+Comunicação Bilateral dos servidores
 ssh local no charizard:
 ssh -L 5002:127.0.0.1:5002 -R 5001:127.0.0.1:5001 eliel@10.11.11.11  
 ssh global no charizard:
 ssh -L 5002:127.0.0.1:5002 -R 5001:127.0.0.1:5001 -p 21122 eliel@143.107.183.160 
+
+Encerrar processo do servidor
+ss -ltnp | grep :5001
+kill "pid" (numero do pid)
